@@ -19,12 +19,19 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
 
       - name: Accept Android licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+        run: yes | sdkmanager --licenses > /dev/null || true
+
+      - name: Install Android platform & build-tools
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools" || true
 
       - name: Unit tests
         working-directory: CleanBrowser
@@ -39,7 +46,10 @@ jobs:
           {
             echo '### Unit tests'
             if [ -f CleanBrowser/test.log ]; then
-              tail -n 30 CleanBrowser/test.log
+              echo '```'
+              # Prefer the actual Kotlin/ compiler lines
+              grep -E '^e: |error: |FAILED|What went wrong|Compilation error' -A3 CleanBrowser/test.log | head -80 || tail -n 40 CleanBrowser/test.log
+              echo '```'
             else
               echo 'No test log'
             fi
@@ -55,8 +65,8 @@ jobs:
       - name: Show the errors
         if: failure() && hashFiles('CleanBrowser/build.log') != ''
         run: |
-          errs=$(grep -E '^e: |What went wrong|Execution failed' -A2 CleanBrowser/build.log | head -60)
-          if [ -z "$errs" ]; then errs=$(tail -n 40 CleanBrowser/build.log); fi
+          errs=$(grep -E '^e: |What went wrong|Execution failed|error:' -A5 CleanBrowser/build.log | head -100)
+          if [ -z "$errs" ]; then errs=$(tail -n 60 CleanBrowser/build.log); fi
           {
             echo '### Build errors'
             echo '```'
